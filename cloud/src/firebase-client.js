@@ -102,7 +102,25 @@ bootAuth();
 
 let requests=[],webEnabled=false;
 function watchRequests(){
- const refresh=()=>{if(view==='bookings')renderRequests()};
+ const banner=document.createElement('button');
+ banner.id='pending-alert';
+ banner.className='primary';
+ banner.hidden=true;
+ banner.setAttribute('aria-live','polite');
+ banner.onclick=()=>document.querySelector('nav [data-view="bookings"]').click();
+ el('cloud-status').after(banner);
+ const title=document.title;
+ let lastCount=0;
+ const refresh=()=>{
+  const count=requests.filter(row=>row.held.toMillis()+1800000>Date.now()).length;
+  if(count!==lastCount){
+   lastCount=count;
+   banner.hidden=!count;
+   banner.textContent=count===1?'1 reserva web pendiente · Ver turno':count+' reservas web pendientes · Ver turnos';
+   document.title=count?'('+count+') '+title:title;
+  }
+  if(view==='bookings')renderRequests();
+ };
  const stopStatus=onSnapshot(doc(db,'clubs/avenida-padel/web/status'),{},snap=>{
   webEnabled=snap.exists();refresh();
  },e=>status(message(e)));
@@ -112,7 +130,7 @@ function watchRequests(){
   refresh();
  },e=>status(message(e)));
  const timer=setInterval(refresh,15000);
- return ()=>{stopStatus();stopList();clearInterval(timer);requests=[];webEnabled=false};
+ return ()=>{stopStatus();stopList();clearInterval(timer);banner.remove();document.title=title;requests=[];webEnabled=false};
 }
 function renderRequests(){
  const panel=el('web-requests');

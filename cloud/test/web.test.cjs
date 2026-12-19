@@ -20,6 +20,9 @@ test('página pública: 9 horarios, seña y WhatsApp sin confirmar',async t=>{
  const slots=await import('../src/slots.js');
  const {window:w}=new JSDOM(fs.readFileSync('public/reservas/index.html','utf8'),{runScripts:'outside-only'});
  t.after(()=>w.close());
+ const logo=w.document.querySelector('header img');
+ assert.equal(logo.alt,'Avenida Padel Club');
+ assert(fs.existsSync('public/reservas/'+logo.getAttribute('src')));
  const writes=[];
  Object.assign(w,slots,{firebaseConfig:{},initializeApp:()=>({}),getFirestore:()=>({}),doc:(_,path)=>path,
   onSnapshot:(path,opts,fn)=>{queueMicrotask(()=>fn({metadata:{},exists:()=>true,data:()=>undefined}));return ()=>{}},

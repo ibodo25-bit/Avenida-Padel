@@ -12,11 +12,24 @@ test('login, importación privada, alta financiera, sincronización y cierre de 
  const inline=html.replace('<script src="/app.js"></script>',()=>'<script>'+app.replace(/<\/script/gi,'<\\/script')+'</script>').replace('<script type="module" src="/cloud.js"></script>','');
  const dom=new JSDOM(inline,{runScripts:'dangerously',url:'https://avenida-padel.web.app',virtualConsole:vc,beforeParse(w){w.confirm=()=>true;w.structuredClone=structuredClone;w.HTMLDialogElement.prototype.close=function(){this.open=false};w.HTMLDialogElement.prototype.showModal=function(){this.open=true}}});
  const w=dom.window;Object.assign(w,{firebaseConfig:{},initializeApp:()=>({}),getAuth:()=>({}),getFirestore:()=>({}),setPersistence:async()=>{},browserSessionPersistence:{},onAuthStateChanged:(a,fn)=>{authListener=fn;fn(null)},signInWithEmailAndPassword:async()=>authListener({uid:'cVO9GozjI7O98zuswrSWH2xpfa23'}),signOut:async()=>authListener(null),createSyncEngine,emptyState,STAFF_VIEWS,...mock.sdk});
+ let notifyRequests;
+ w.onSnapshot=(ref,...args)=>{
+  if(ref.path?.endsWith('/requests')){notifyRequests=args[1];return ()=>{}}
+  return mock.sdk.onSnapshot(ref,...args);
+ };
  let client=fs.readFileSync(path.join(base,'src/firebase-client.js'),'utf8').replace(/^import .*;\n/gm,'').replace('location.reload();return;','window.__reloadRequests=(window.__reloadRequests||0)+1;');
  await w.eval('(async()=>{'+client+'})()');await tick();assert(w.document.body.classList.contains('cloud-locked'));
  await authListener({uid:'not-authorized'});await tick();assert(w.document.body.classList.contains('cloud-locked'));assert(w.document.querySelector('#cloud-auth-error').textContent.includes('no está autorizado'));
  await authListener({uid:'cVO9GozjI7O98zuswrSWH2xpfa23'});await tick();assert(!w.document.body.classList.contains('cloud-locked'));assert(!w.document.querySelector('#cloud-initial').hidden);
  const result=await w.Cloud.import({size:1000,text:async()=>JSON.stringify(backup)});await tick();assert(w.document.querySelector('#cloud-initial').hidden);assert.equal(w.eval('state.entries.length'),backup.entries.length);assert.equal(w.eval('state.settings.logo'),backup.settings.logo);
+ const alert=w.document.querySelector('#pending-alert');
+ assert(alert.hidden);
+ const requestAt=ms=>({id:'1999999999999',data:()=>({name:'Nombre privado',held:{toMillis:()=>ms}})});
+ notifyRequests({docs:[requestAt(Date.now())]});
+ assert(!alert.hidden);assert.match(alert.textContent,/1 reserva web pendiente/);
+ assert(!alert.textContent.includes('Nombre privado'));assert.match(w.document.title,/^\(1\)/);
+ notifyRequests({docs:[requestAt(Date.now()-1800001)]});
+ assert(alert.hidden);assert(!w.document.title.startsWith('(1)'));
  await w.Cloud.post('/api/entries',{kind:'expense',activity:'padel',date:'2026-10-26',concept:'Prueba nube',amount:1200,paymentMethod:'Efectivo'});await tick();assert(w.eval("state.entries.some(e=>e.concept==='Prueba nube')"));assert(w.document.querySelector('#cloud-status').textContent.match(/Sincronizado|Guardado/));
  // Edición de gastos: fecha, concepto, categoría, importe y método.
  await w.Cloud.post('/api/entries',{kind:'expense',date:'2026-10-26',concept:'Materiales prueba',category:'Insumos',amount:2500,paymentMethod:'',details:JSON.stringify({metodo_original:'Credicoop',nota:'Referencia histórica'})});await tick();
