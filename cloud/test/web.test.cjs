@@ -23,11 +23,15 @@ test('página pública: 9 horarios, seña y WhatsApp sin confirmar',async t=>{
  const logo=w.document.querySelector('header img');
  assert.equal(logo.alt,'Avenida Padel Club');
  assert(fs.existsSync('public/reservas/'+logo.getAttribute('src')));
+ // Reproducir el encabezado de la primera publicación.
+ w.document.querySelector('header').innerHTML='AVENIDA PÁDEL<svg></svg>';
  const writes=[];
  Object.assign(w,slots,{firebaseConfig:{},initializeApp:()=>({}),getFirestore:()=>({}),doc:(_,path)=>path,
   onSnapshot:(path,opts,fn)=>{queueMicrotask(()=>fn({metadata:{},exists:()=>true,data:()=>undefined}));return ()=>{}},
   serverTimestamp:()=>1,runTransaction:(_,fn)=>fn({get:async()=>({data:()=>undefined}),set:(...args)=>writes.push(args)})});
  w.eval(fs.readFileSync('src/reservas.js','utf8').replace(/^import .*$/gm,''));
+ assert.equal(w.document.querySelector('header img').src,logo.src);
+ assert.equal(w.document.querySelector('header svg'),null);
  const el=id=>w.document.getElementById(id);
  await new Promise(r=>setImmediate(r));
  el('day').value=el('day').max;el('day').onchange();

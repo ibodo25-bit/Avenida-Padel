@@ -1,6 +1,7 @@
 {
   "hosting": {
     "public": "public",
+    "redirects": [{"source": "/reservas/", "destination": "/reservas/index.html", "type": 302}],
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "**/*.map"],
     "headers": [
       {"source": "**", "headers": [

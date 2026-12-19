@@ -3,6 +3,16 @@ import {getFirestore,doc,onSnapshot,runTransaction,serverTimestamp} from 'fireba
 import {firebaseConfig} from './config.js';
 import {ROOT,hours,startOf,HOLD,available} from './slots.js';
 
+// El HTML original puede seguir en caché aunque reservas.js ya se haya actualizado.
+const oldCourt=document.querySelector('header > svg');
+if(oldCourt){
+ const logo=document.createElement('img');
+ logo.src='./avenida.jpg';
+ logo.alt='Avenida Padel Club';
+ logo.style.cssText='width:clamp(160px,42vw,210px);height:auto;margin:auto;mix-blend-mode:screen';
+ oldCourt.parentElement.replaceChildren(logo);
+}
+
 const db=getFirestore(initializeApp(firebaseConfig,'reservas'));
 const ref=path=>doc(db,ROOT+'/'+path);
 const el=id=>document.getElementById(id);
