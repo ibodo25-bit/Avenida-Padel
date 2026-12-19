@@ -5,7 +5,6 @@ test('correo opcional agrupa, evita repeticiones y detecta otro bloqueo del mism
   LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
   PropertiesService:{getUserProperties:()=>({getProperty:()=>stored,setProperty:(_,v)=>stored=v})},
   MailApp:{getRemainingDailyQuota:()=>10,sendEmail:(...args)=>sent.push(args)},
-  Session:{getEffectiveUser:()=>({getEmail:()=>'owner@example.test'})},
   ScriptApp:{getOAuthToken:()=>''},
   UrlFetchApp:{fetch:(url,opt)=>{
    assert(url.endsWith('/clubs/avenida-padel:runQuery'));
@@ -19,4 +18,5 @@ test('correo opcional agrupa, evita repeticiones y detecta otro bloqueo del mism
  items=[row(1,'a'),row(2,'b')];env.avisarReservas();env.avisarReservas();
  assert.equal(sent.length,1);assert.match(sent[0][1],/\(2\)/);
  items=[row(1,'c')];env.avisarReservas();assert.equal(sent.length,2);
+ assert.deepEqual(sent.map(args=>args[0]),['avenidapadel@gmail.com','avenidapadel@gmail.com']);
 });

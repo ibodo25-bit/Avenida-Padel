@@ -1,8 +1,8 @@
 // Proyecto privado de Apps Script. No publicar como aplicación web.
+const CORREO_CLUB = 'avenidapadel@gmail.com';
 function activarAvisos() {
   // Verificar acceso antes de crear el activador.
   consultarPendientes_(Date.now());
-  if (!Session.getEffectiveUser().getEmail()) throw Error('No se pudo identificar al propietario');
   desactivarAvisos();
   ScriptApp.newTrigger('avisarReservas').timeBased().everyMinutes(5).create();
 }
@@ -45,7 +45,7 @@ function avisarReservas() {
     const count=active.filter(key=>!seen.has(key)).length;
     if (count) {
       if (MailApp.getRemainingDailyQuota()<1) throw Error('Cuota de correo agotada');
-      MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
+      MailApp.sendEmail(CORREO_CLUB,
         'Avenida Pádel · Nuevas solicitudes ('+count+')',
         'Revisá Registro de turnos en https://avenida-padel.web.app/ . El bloqueo dura 30 minutos desde la solicitud. Verificá la acreditación antes de confirmar.');
     }
