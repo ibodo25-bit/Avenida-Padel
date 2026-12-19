@@ -3,11 +3,11 @@ import {getAuth,setPersistence,browserSessionPersistence,onAuthStateChanged,sign
 import {getFirestore,doc,collection,onSnapshot,runTransaction,writeBatch,getDoc,serverTimestamp,query,where,setDoc} from 'firebase/firestore';
 import {createSyncEngine,emptyState} from './sync-engine.js';
 import {STAFF_VIEWS} from './access-model.js';
-const firebaseConfig={apiKey:'AIzaSyAXMIUcmgHAgLmmJe9W7hRuP6ttwYmG_-o',authDomain:'avenida-padel.firebaseapp.com',projectId:'avenida-padel',storageBucket:'avenida-padel.firebasestorage.app',messagingSenderId:'579880979414',appId:'1:579880979414:web:7a6245e20eaf6abf75b277'};
+import {firebaseConfig} from './config.js';
 const AUTHORIZED_UID='cVO9GozjI7O98zuswrSWH2xpfa23';
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const sdk={doc,collection,onSnapshot,runTransaction,writeBatch,getDoc,serverTimestamp,query,where,setDoc};
-let engine=null,session=0,firstRender=true,role=null,stopMember=null,stopMembers=null,memberList=[],loadedIdentity=null;
+let stopRequests=null,engine=null,session=0,firstRender=true,role=null,stopMember=null,stopMembers=null,memberList=[],loadedIdentity=null;
 const el=id=>document.getElementById(id);
 function status(message){el('cloud-status').textContent=message;el('cloud-status').setAttribute('role','status')}
 function message(error){const code=error?.code||'';if(code.includes('permission-denied'))return 'Acceso denegado. Verificá el usuario autorizado y las reglas publicadas.';if(code.includes('resource-exhausted')||code.includes('quota'))return 'Se alcanzó una cuota del servicio. El cambio no está confirmado. Conservá un respaldo y reintentá más tarde.';if(code.includes('invalid-credential')||code.includes('wrong-password')||code.includes('user-not-found'))return 'Correo o contraseña incorrectos.';if(code.includes('network')||code==='unavailable')return 'No hay conexión con Firebase. No se confirmó el guardado.';if(code.includes('too-many-requests'))return 'Demasiados intentos. Esperá unos minutos antes de reintentar.';return error?.message||'No se pudo completar la operación.'}
@@ -18,7 +18,7 @@ function paint(initial=false){
 }
 function showState(value){state=value;paint(firstRender);firstRender=false;el('cloud-initial').hidden=true;el('cloud-export').disabled=role!=='admin';el('import-backup').disabled=role!=='admin';applyPermissions()}
 window.Cloud={
- get role(){return role},applyPermissions,renderAccess,
+ get role(){return role},renderRequests,applyPermissions,renderAccess,
  load:async initial=>{if(engine?.ready)paint(initial)},
  post:async(url,data)=>{if(!engine)throw Error('Primero iniciá sesión');try{return await engine.post(url,data)}catch(e){throw Error(message(e))}},
  import:async file=>{
@@ -75,7 +75,7 @@ async function grantStaff(event){
 async function bootAuth(){try{
  await setPersistence(auth,browserSessionPersistence);
  onAuthStateChanged(auth,async user=>{
-  const current=++session;engine?.close();engine=null;stopMember?.();stopMember=null;stopMembers?.();stopMembers=null;role=null;memberList=[];firstRender=true;state=emptyState();el('content').textContent='';el('notice').textContent='';document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  const current=++session;stopRequests?.();stopRequests=null;engine?.close();engine=null;stopMember?.();stopMember=null;stopMembers?.();stopMembers=null;role=null;memberList=[];firstRender=true;state=emptyState();el('content').textContent='';el('notice').textContent='';document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   document.body.classList.add('cloud-locked');el('cloud-initial').hidden=true;el('cloud-export').disabled=true;
   // Una identidad nueva no debe reutilizar la caché de Firestore de la cuenta anterior.
   if(loadedIdentity&&loadedIdentity!==user?.uid){location.reload();return;}
@@ -91,7 +91,7 @@ async function bootAuth(){try{
     empty:()=>{if(session!==current)return;state=emptyState();paint(true);el('cloud-initial').hidden=role!=='admin';status(role==='admin'?'Sin datos en la nube · importá tu respaldo':'El administrador debe preparar los datos del club.')},
     status:value=>{if(session===current)status(value)},
     error:error=>{if(session===current){status('Conexión no disponible');el('notice').textContent=message(error)}}
-   }});engine.start();
+   }});engine.start();if(role==="admin")stopRequests=watchRequests();
    if(role==='staff')stopMember=onSnapshot(doc(db,'clubs/avenida-padel/members/'+user.uid),{includeMetadataChanges:true},snapshot=>{if(session!==current||snapshot.metadata.fromCache)return;if(!snapshot.exists()||snapshot.data().enabled!==true||snapshot.data().role!=='staff')void signOut(auth)},()=>{if(session===current)void signOut(auth)});
    else stopMembers=onSnapshot(collection(db,'clubs/avenida-padel/members'),{includeMetadataChanges:true},snapshot=>{if(session!==current)return;memberList=snapshot.docs.map(d=>({...d.data(),uid:d.id}));if(view==='access')renderAccess()},e=>{if(session===current)el('notice').textContent=message(e)});
   }catch(error){if(session===current){await signOut(auth);el('cloud-auth-error').textContent=message(error)}}
@@ -99,3 +99,47 @@ async function bootAuth(){try{
 }catch(error){el('cloud-auth-error').textContent=message(error)}
 }
 bootAuth();
+
+let requests=[],webEnabled=false;
+function watchRequests(){
+ const refresh=()=>{if(view==='bookings')renderRequests()};
+ const stopStatus=onSnapshot(doc(db,'clubs/avenida-padel/web/status'),{},snap=>{
+  webEnabled=snap.exists();refresh();
+ },e=>status(message(e)));
+ const recent=query(collection(db,'clubs/avenida-padel/requests'),where('held','>',new Date(Date.now()-1800000)));
+ const stopList=onSnapshot(recent,{},snap=>{
+  requests=(snap.docs||[]).map(row=>({start:Number(row.id),...row.data()}));
+  refresh();
+ },e=>status(message(e)));
+ const timer=setInterval(refresh,15000);
+ return ()=>{stopStatus();stopList();clearInterval(timer);requests=[];webEnabled=false};
+}
+function renderRequests(){
+ const panel=el('web-requests');
+ if(!panel||role!=='admin')return;
+ panel.replaceChildren();
+ const action=(label,question,fn)=>{
+  const button=document.createElement('button');
+  button.textContent=label;
+  button.onclick=async()=>{
+   if(!confirm(question))return;
+   button.disabled=true;
+   try{await fn()}catch(e){el('notice').textContent=message(e)}finally{button.disabled=false}
+  };
+  panel.append(button);
+ };
+ if(!webEnabled){
+  action('Activar reservas web','¿Publicar disponibilidad teniendo en cuenta la agenda actual?',()=>engine.activate());
+  return;
+ }
+ panel.textContent='Reservas web pendientes · Revisá la transferencia de $15.000 antes de confirmar. El cobro se registra por separado.';
+ for(const row of requests){
+  const until=row.held.toMillis()+1800000;
+  if(until<=Date.now())continue;
+  const fmt=ms=>new Date(ms).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',dateStyle:'short',timeStyle:'short'});
+  const p=document.createElement('p');
+  p.textContent=fmt(row.start)+' · '+row.name+' · '+row.code+' · Vence '+fmt(until);
+  panel.append(p);
+  action('Confirmar seña','¿Verificaste la transferencia de '+row.name+' para '+fmt(row.start)+'?',()=>engine.approve(row));
+ }
+}

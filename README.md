@@ -4,18 +4,9 @@ Aplicación web para administrar turnos, cobros, productos, gastos y Avenida Gym
 
 La versión para publicar está en **[cloud/](cloud/)**. Mantiene el diseño oscuro y naranja y el logo del club.
 
-## Publicar sin descargar archivos
+## Reservas y publicación
 
-Abrir Google Cloud Shell con la cuenta propietaria del proyecto Firebase y ejecutar cada comando por separado:
-
-```sh
-git clone https://github.com/ibodo25-bit/Avenida-Padel.git
-cd Avenida-Padel/cloud
-npx --yes firebase-tools@15.34.1 login --no-localhost
-npx --yes firebase-tools@15.34.1 deploy --only hosting --project avenida-padel
-```
-
-Firebase devuelve la dirección de Hosting al completar la publicación. No hace falta ejecutar `firebase init`, reconstruir la app ni habilitar Blaze. Si GitHub solicita acceso porque el repositorio es privado, autenticarse con la cuenta autorizada sin compartir credenciales.
+Seguí la [guía paso a paso de reservas](cloud/RESERVAS.md). Esta versión requiere publicar las reglas de Firestore y Hosting y activar la disponibilidad desde la agenda del propietario. La administración conserva su URL y la página pública usa `/reservas/`.
 
 ## Primera carga
 

@@ -1,6 +1,48 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /clubs/avenida-padel/web/status {
+      allow get: if true;
+      allow create: if admin() && request.resource.data == {'enabled':true};
+    }
+    function openSlot(id) {
+      let path = /databases/$(database)/documents/clubs/avenida-padel/slots/$(id);
+      return !exists(path) || ('held' in get(path).data
+        && get(path).data.held + duration.value(30,'m') <= request.time);
+    }
+    function validHold(id, d) {
+      // Argentina UTC-3. The last start is midnight UTC the next day.
+      return d.keys().hasOnly(['start','held']) && d.start is int && string(d.start) == id
+        && d.start % 5400000 == 0 && (d.start % 86400000 >= 43200000 || d.start % 86400000 == 0)
+        && d.start > request.time.toMillis() && d.start <= request.time.toMillis() + 2678400000
+        && d.held == request.time
+        && exists(/databases/$(database)/documents/clubs/avenida-padel/web/status)
+        && openSlot(id)
+        && getAfter(/databases/$(database)/documents/clubs/avenida-padel/requests/$(id)).data.held == request.time;
+    }
+    match /clubs/avenida-padel/slots/{id} {
+      allow get: if true;
+      allow create, update: if !admin() && validHold(id,request.resource.data);
+      // A live approval consumes the private request. An expired hold can
+      // only be superseded by a manual booking that leaves the request alone.
+      function canOccupy() {
+        let path = /databases/$(database)/documents/clubs/avenida-padel/requests/$(id);
+        return resource == null || ('held' in resource.data &&
+          (resource.data.held + duration.value(30,'m') > request.time
+            ? !existsAfter(path) : existsAfter(path)));
+      }
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['start'])
+        && string(request.resource.data.start) == id && canOccupy();
+      allow delete: if admin();
+    }
+    match /clubs/avenida-padel/requests/{id} {
+      allow read, delete: if admin();
+      allow create, update: if request.resource.data.keys().hasOnly(['name','code','held'])
+        && request.resource.data.name is string && request.resource.data.name.matches('[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .-]{1,59}')
+        && request.resource.data.code.matches('[A-F0-9]{10}')
+        && request.resource.data.held == request.time && openSlot(id)
+        && getAfter(/databases/$(database)/documents/clubs/avenida-padel/slots/$(id)).data.held == request.time;
+    }
     function admin() {
       return request.auth != null && request.auth.uid == "cVO9GozjI7O98zuswrSWH2xpfa23";
     }
@@ -30,10 +72,13 @@ service cloud.firestore {
         || (d.kind == 'clients' && v.keys().hasOnly(['id','name']) && v.name is string && v.name.size() > 0 && v.name.size() <= 500)
         || (d.kind == 'products' && v.keys().hasOnly(['id','name','price']) && v.name is string && v.name.size() > 0 && v.name.size() <= 500 && v.price is number && v.price >= 0));
     }
+    function webCompatible(d) {
+      return d.get('webVersion',0) == 1 || !exists(/databases/$(database)/documents/clubs/avenida-padel/web/status);
+    }
     function validRecord(id, d) {
       return id == d.kind + '-' + string(d.value.id)
-        && (staffRecord(d) || (d.scope == 'admin' && d.keys().hasOnly(['kind','value','scope'])
-          && ((d.kind == 'entries' && d.value.activity == 'gym') || d.kind == 'bookings')));
+        && (staffRecord(d) || (d.scope == 'admin' && d.keys().hasOnly(['kind','value','scope','webVersion'])
+          && ((d.kind == 'entries' && d.value.activity == 'gym') || (d.kind == 'bookings' && webCompatible(d)))));
     }
     function validMeta(d) {
       return d.keys().hasOnly(['revision','settings','nextIds','scope','accessSchemaVersion','updatedAt'])
@@ -75,7 +120,7 @@ service cloud.firestore {
     }
     match /clubs/avenida-padel/control/current {
       allow read: if admin() || staff();
-      allow create, update: if admin() && request.resource.data.accessSchemaVersion == 2;
+      allow create, update: if admin() && webCompatible(request.resource.data) && request.resource.data.accessSchemaVersion == 2;
       allow delete: if admin();
     }
     match /clubs/avenida-padel/datasets/{generation}/records/{id} {

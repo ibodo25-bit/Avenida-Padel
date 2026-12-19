@@ -18,3 +18,41 @@ test('staff no puede modificar sin revisión, crear IDs arbitrarios ni vincular 
 test('nadie puede publicar Gym o reservas como visibles para empleados',async()=>{for(const db of [staffDB(),ownerDB()]){await assertFails(setDoc(doc(db,base+'/entries-51'),{kind:'entries',scope:'staff',value:entry(51,'gym')}));await assertFails(setDoc(doc(db,base+'/bookings-2'),{kind:'bookings',scope:'staff',value:{id:2}}))}});
 test('revocación corta el acceso; otra cuenta no autorizada tampoco puede leer',async()=>{const db=staffDB();await assertSucceeds(getDoc(doc(db,base+'/entries-1')));await setDoc(doc(ownerDB(),`${ROOT}/members/${STAFF}`),{role:'staff',enabled:false,displayName:'Empleado',email:'employee@example.test'});await assertFails(getDoc(doc(db,base+'/entries-1')));await assertSucceeds(getDoc(doc(db,`${ROOT}/members/${STAFF}`)));await assertFails(getDocs(collection(env.authenticatedContext('unknown-user').firestore(),base)));await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),base+'/entries-1')))});
 test('administrador conserva acceso completo y gestiona empleados',async()=>{const db=ownerDB();await assertSucceeds(getDocs(collection(db,base)));await assertSucceeds(getDoc(doc(db,base+'/entries-50')));await assertSucceeds(setDoc(doc(db,`${ROOT}/members/new-staff`),{role:'staff',enabled:true,displayName:'Operador',email:'operator@example.test',updatedAt:serverTimestamp()}));await assertSucceeds(deleteDoc(doc(db,base+'/entries-2')))});
+
+test('web: bloqueo atómico, acceso privado y confirmación exclusiva del propietario',async()=>{
+ const owner=ownerDB(),guest=env.unauthenticatedContext().firestore();
+ const start=Math.floor(Date.now()/86400000)*86400000+129600000;
+ const slot=ROOT+'/slots/'+start,details=ROOT+'/requests/'+start;
+ function hold(db,t=start,extra={}){
+  const batch=writeBatch(db);
+  batch.set(doc(db,ROOT+'/slots/'+t),{start:t,held:serverTimestamp(),...extra});
+  batch.set(doc(db,ROOT+'/requests/'+t),{name:'Ana García',code:'0123456789',held:serverTimestamp()});
+  return batch.commit();
+ }
+ await assertFails(hold(guest));
+ await setDoc(doc(owner,ROOT+'/web/status'),{enabled:true});
+ await assertFails(hold(guest,start+60000));
+ await assertFails(hold(guest,start-5400000));
+ await assertFails(hold(guest,start,{confirmed:true}));
+ await assertFails(setDoc(doc(guest,slot),{start,held:serverTimestamp()}));
+ const results=await Promise.allSettled([hold(guest),hold(env.unauthenticatedContext().firestore())]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ await assertSucceeds(getDoc(doc(guest,slot)));
+ await assertFails(getDoc(doc(guest,details)));
+ await assertFails(getDoc(doc(staffDB(),details)));
+ await assertSucceeds(getDoc(doc(owner,details)));
+ await assertFails(deleteDoc(doc(guest,slot)));
+ await assertFails(setDoc(doc(guest,slot),{start,confirmed:true}));
+ function confirm(){
+  const batch=writeBatch(owner);
+  batch.set(doc(owner,slot),{start});
+  batch.delete(doc(owner,details));
+  return batch.commit();
+ }
+ await assertFails(setDoc(doc(owner,slot),{start}));
+ await assertSucceeds(confirm());
+ await assertFails(hold(guest));
+ await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),slot),{start,held:Timestamp.fromMillis(Date.now()-1801000)}));
+ await assertFails(confirm());
+ await assertSucceeds(hold(guest));
+});

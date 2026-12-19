@@ -14,7 +14,7 @@ Node 22 o posterior. `npm ci`, `npm run build`, `npm test`. El repositorio inclu
 - `clubs/avenida-padel/datasets/{generation}/records/{entries|clients|products|bookings}-{id}`: registros.
 - `clubs/avenida-padel/datasets/{generation}/records/_meta`: revisión transaccional y configuración/logo.
 
-Las reglas existentes autorizan únicamente el UID indicado en firestore.rules. No se usa Admin SDK ni credenciales de servicio. La configuración web de Firebase es pública; no otorga acceso sin autenticación y reglas.
+Consultá [la guía de reservas](RESERVAS.md) antes de desplegar. La administración distingue propietario y empleados. El público solo puede consultar disponibilidad y solicitar bloqueos temporales mediante escrituras atómicas. No se usa Admin SDK ni credenciales de servicio. La configuración web de Firebase es pública; no otorga acceso sin autenticación y reglas.
 
 Cada modificación usa una transacción que comprueba generación y revisión. Los IDs numéricos se asignan a partir de la copia confirmada; si otro dispositivo se adelanta, la copia atrasada se rechaza en vez de sobrescribir registros. Las reservas recurrentes se guardan juntas, manteniendo el control de superposiciones bajo esa revisión. Los listeners aceptan solo snapshots confirmados por servidor; no hay cola de escrituras offline.
 

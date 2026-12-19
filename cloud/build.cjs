@@ -60,6 +60,8 @@ fs.mkdirSync(path.join(root,'public'),{recursive:true});fs.writeFileSync(path.jo
 script=require('./entry-patch.cjs')(script);
 script=require('./consumption-patch.cjs')(script);
 script=require('./access-patch.cjs')(script);
+script=script.replace(/<div class="note">Agenda manual de control[^<]*<\/div>/,'<div class="note" id="web-requests"></div>')
+ .replace("$('#previous-month').onclick","window.Cloud?.renderRequests?.();\n $('#previous-month').onclick");
 fs.writeFileSync(path.join(root,'public','app.js'),script);
 fs.writeFileSync(path.join(root,'private','apply-operation.js'),operation);
 dom.window.close();console.log('Interfaz preparada sin datos financieros públicos. Respaldo separado en private/.');

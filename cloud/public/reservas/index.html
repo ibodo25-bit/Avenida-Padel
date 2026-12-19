@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reservá tu cancha · Avenida Pádel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101113;color:#fff;font:16px/1.5 system-ui}
+main{max-width:680px;margin:auto;padding:28px 18px}
+header{display:flex;align-items:center;justify-content:space-between;letter-spacing:2px;font-weight:900;font-style:italic}
+svg{width:92px;color:#ff8239;transform:rotate(-8deg)}
+h1{font-size:clamp(32px,7vw,52px);letter-spacing:-.05em;margin:25px 0 0}
+p{color:#c9c9cf;margin:6px 0 18px}
+section,form{background:#1d1f23;border:1px solid #35373d;padding:clamp(16px,4vw,28px);border-radius:22px}
+input,button,a{font:inherit;color:white;background:#292c31;border:1px solid #494d55;border-radius:12px;display:block;padding:13px;width:100%;min-width:0;color-scheme:dark}
+label,b{font-weight:700}input{margin:7px 0 18px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:10px 0 18px}
+button,a{font-weight:750;cursor:pointer;text-align:center;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}#grid :disabled{text-decoration:line-through}
+a,#send,[aria-pressed=true]{background:#ff843b;color:#19130e;border-color:#ff843b}
+button:enabled:hover{border-color:#ffa675}strong,#note{color:#ffa675}strong{font-size:25px}
+small{display:block;color:#bbbcc1;margin:12px 0}
+</style>
+<main>
+<header>AVENIDA PÁDEL
+<svg viewBox="0 0 120 68" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="3" y="4" width="114" height="60" rx="3"/><path d="M60 4v60M25 4v60M95 4v60M25 34h70"/><circle fill="#daff66" stroke="#101113" cx="95" cy="48" r="11"/></svg></header>
+<h1>Reservá tu cancha</h1>
+<p>Todos los días de 09:00 a 22:30 · 90 minutos<br>Turno $56.000 · Seña $15.000 · Saldo $41.000</p>
+<form id="booking">
+<label>Fecha<input type="date" id="day" required></label>
+<b>Horarios de inicio</b>
+<small>Hora argentina · Los horarios tachados no están disponibles.</small>
+<div id="grid"></div>
+<label>Nombre y apellido<input id="customer" required minlength="2" maxlength="60" autocomplete="name" placeholder="Tu nombre"></label>
+<button id="send" disabled>Elegí un horario</button>
+<small>El club usará tu nombre para gestionar el turno. Tenés 30 minutos para que el club verifique la seña.</small>
+</form>
+<p id="note" role="status">Consultando la agenda…</p>
+<section id="receipt" hidden>
+<b>Seña pendiente · <span id="clock"></span></b>
+<p id="summary"></p>
+Transferí $15.000 al alias<br><strong>padelavenida.mp</strong>
+<p>Adjuntá el comprobante en el chat. Abrir WhatsApp o enviar el mensaje no confirma el pago. El club verifica la transferencia y te responde por WhatsApp.</p>
+<a id="wa" rel="noreferrer" target="_blank">Enviar comprobante por WhatsApp ↗</a>
+<small>Si ya pagaste, no vuelvas a transferir. Consultá al club con tu código.</small>
+<a href="./">Volver a la agenda</a>
+</section>
+</main>
+<script type="module" src="./reservas.js"></script>
+</html>

@@ -1,0 +1,1 @@
+export const firebaseConfig={apiKey:'AIzaSyAXMIUcmgHAgLmmJe9W7hRuP6ttwYmG_-o',authDomain:'avenida-padel.firebaseapp.com',projectId:'avenida-padel',storageBucket:'avenida-padel.firebasestorage.app',messagingSenderId:'579880979414',appId:'1:579880979414:web:7a6245e20eaf6abf75b277'};
